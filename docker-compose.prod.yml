@@ -1,0 +1,212 @@
+# ==============================================================================
+# NovaCart Production Docker Stack (SDE-1 Core Infrastructure)
+# ==============================================================================
+# Local dev stack: `docker compose up -d` (Postgres + Redis)
+# Full prod stack: `docker compose -f docker-compose.prod.yml up --build`
+#
+# Architecture:
+#   Browser -> Nginx L7 Reverse Proxy & LB (port 80, least_conn, rate limits)
+#                ├── api_1 (Gunicorn WSGI) ──┐
+#                └── api_2 (Gunicorn WSGI) ──┼── PgBouncer (Connection Pool) -> PostgreSQL 16
+#                                            └── Redis 7 (LRU Cache + RDB/AOF + Celery Broker)
+#                                                  ├── celery_worker (Async Tasks)
+#                                                  └── celery_beat   (Scheduled Jobs)
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: novacart_prod_postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=all
+      -c shared_buffers=256MB
+      -c work_mem=8MB
+      -c max_connections=100
+      -c log_min_duration_statement=500
+    volumes:
+      - prod_postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p0
+    container_name: novacart_prod_pgbouncer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-ecommerce_pass}@postgres:5432/${POSTGRES_DB:-ecommerce_db}"
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 200
+      DEFAULT_POOL_SIZE: 20
+      MIN_POOL_SIZE: 5
+      RESERVE_POOL_SIZE: 5
+      QUERY_WAIT_TIMEOUT: 10
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: novacart_prod_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --save 60 1
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - prod_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api_1:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: novacart_prod_api_1
+    hostname: api-instance-1
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,nginx,api_1,api_2"
+      DJANGO_SECURE_SSL_REDIRECT: "False"
+      PGBOUNCER_ENABLED: "True"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-ecommerce_pass}@pgbouncer:5432/${POSTGRES_DB:-ecommerce_db}"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      GUNICORN_WORKERS: "2"
+      GUNICORN_THREADS: "2"
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 35s
+
+  api_2:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: novacart_prod_api_2
+    hostname: api-instance-2
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,nginx,api_1,api_2"
+      DJANGO_SECURE_SSL_REDIRECT: "False"
+      PGBOUNCER_ENABLED: "True"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-ecommerce_pass}@pgbouncer:5432/${POSTGRES_DB:-ecommerce_db}"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      GUNICORN_WORKERS: "2"
+      GUNICORN_THREADS: "2"
+      RUN_MIGRATIONS: "False"
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 35s
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: novacart_prod_celery_worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      PGBOUNCER_ENABLED: "True"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-ecommerce_pass}@pgbouncer:5432/${POSTGRES_DB:-ecommerce_db}"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      RUN_MIGRATIONS: "False"
+    command: celery -A config worker --concurrency=2 -Q default,dead_letter --loglevel=info
+    stop_grace_period: 45s
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: novacart_prod_celery_beat
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      PGBOUNCER_ENABLED: "True"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-ecommerce_user}:${POSTGRES_PASSWORD:-ecommerce_pass}@pgbouncer:5432/${POSTGRES_DB:-ecommerce_db}"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      RUN_MIGRATIONS: "False"
+    command: celery -A config beat --loglevel=info --schedule=/tmp/celerybeat-schedule
+    stop_grace_period: 20s
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    container_name: novacart_prod_frontend
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: novacart_prod_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api_1
+      - api_2
+      - frontend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  prod_postgres_data:
+  prod_redis_data:
