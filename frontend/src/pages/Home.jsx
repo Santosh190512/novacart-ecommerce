@@ -1,12 +1,35 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, Truck, RotateCcw, Sparkles, Award, Cpu } from 'lucide-react';
+import {
+  ArrowRight,
+  ShieldCheck,
+  Truck,
+  RotateCcw,
+  Award,
+  Keyboard,
+  Mouse,
+  Monitor,
+  Headphones,
+  LayoutGrid,
+  Tag,
+  Sparkles,
+} from 'lucide-react';
 import catalogApi from '../api/catalog';
 import ProductGrid from '../components/product/ProductGrid';
 
+const getCategoryIcon = (name = '') => {
+  const lower = name.toLowerCase();
+  if (lower.includes('keyboard')) return Keyboard;
+  if (lower.includes('mice') || lower.includes('mouse')) return Mouse;
+  if (lower.includes('monitor') || lower.includes('display')) return Monitor;
+  if (lower.includes('audio') || lower.includes('headphone')) return Headphones;
+  return LayoutGrid;
+};
+
 export default function Home() {
-  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [activeCategory, setActiveCategory] = useState('all');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -15,11 +38,11 @@ export default function Home() {
       try {
         setLoading(true);
         const [prodData, catData] = await Promise.all([
-          catalogApi.getProducts({ is_featured: true, page_size: 4 }),
+          catalogApi.getProducts({ page_size: 12 }),
           catalogApi.getCategories({ root_only: true }),
         ]);
         if (isMounted) {
-          setFeaturedProducts(prodData.results || []);
+          setProducts(prodData.results || []);
           setCategories(Array.isArray(catData) ? catData : catData.results || []);
         }
       } catch (err) {
@@ -34,101 +57,106 @@ export default function Home() {
     };
   }, []);
 
+  const filteredProducts = useMemo(() => {
+    if (activeCategory === 'all') return products;
+    if (activeCategory === 'deals') {
+      return products.filter(
+        (p) => p.discount_price && parseFloat(p.discount_price) < parseFloat(p.base_price)
+      );
+    }
+    return products.filter((p) => p.category_slug === activeCategory);
+  }, [products, activeCategory]);
+
+  const dealProducts = useMemo(
+    () =>
+      products
+        .filter((p) => p.discount_price && parseFloat(p.discount_price) < parseFloat(p.base_price))
+        .slice(0, 4),
+    [products]
+  );
+
   return (
-    <div className="space-y-16 pb-12">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white p-8 sm:p-14 lg:p-20 shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="space-y-8 pb-12">
+      {/* 1. Flipkart-Style Top Category Strip */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm px-4 py-3 overflow-x-auto">
+        <div className="flex items-center justify-between sm:justify-around gap-3 min-w-max">
+          <button
+            type="button"
+            onClick={() => setActiveCategory('all')}
+            className={`flex flex-col items-center gap-1.5 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+              activeCategory === 'all'
+                ? 'bg-blue-50 text-blue-700 font-semibold ring-1 ring-blue-200'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <div className="w-10 h-10 rounded-xl bg-blue-100/70 text-blue-600 flex items-center justify-center">
+              <LayoutGrid className="w-5 h-5" />
+            </div>
+            <span className="text-xs whitespace-nowrap">All Products</span>
+          </button>
 
-        <div className="relative max-w-3xl space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold tracking-wide uppercase">
-            <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-            <span>New Season Collection</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveCategory('deals')}
+            className={`flex flex-col items-center gap-1.5 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+              activeCategory === 'deals'
+                ? 'bg-rose-50 text-rose-700 font-semibold ring-1 ring-rose-200'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            <div className="w-10 h-10 rounded-xl bg-rose-100/80 text-rose-600 flex items-center justify-center">
+              <Tag className="w-5 h-5" />
+            </div>
+            <span className="text-xs whitespace-nowrap">Top Deals</span>
+          </button>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            High-Performance Gear for{' '}
-            <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-teal-300 bg-clip-text text-transparent">
-              Modern Workspaces
-            </span>
-            .
-          </h1>
-
-          <p className="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
-            Discover precision mechanical keyboards, ergonomic wireless mice, 4K studio monitors, and noise-cancelling audio crafted for everyday comfort and peak productivity.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4 pt-4">
-            <Link
-              to="/products"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm shadow-lg shadow-blue-600/30 transition-all hover:scale-[1.02] active:scale-95"
-            >
-              <span>Explore Catalog</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              to="/products?is_featured=true"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-sm border border-white/10 backdrop-blur-sm transition-all"
-            >
-              <span>Featured Gear</span>
-            </Link>
-          </div>
+          {categories.map((cat) => {
+            const Icon = getCategoryIcon(cat.name);
+            const isActive = activeCategory === cat.slug;
+            return (
+              <button
+                key={cat.slug}
+                type="button"
+                onClick={() => setActiveCategory(cat.slug)}
+                className={`flex flex-col items-center gap-1.5 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700 font-semibold ring-1 ring-blue-200'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <span className="text-xs whitespace-nowrap">{cat.name}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
-      {/* Store Highlights */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-start gap-4">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-            <Truck className="w-6 h-6" />
-          </div>
-          <div>
-            <h4 className="font-semibold text-slate-900 text-sm">Free Express Shipping</h4>
-            <p className="text-xs text-slate-500 mt-1">Complimentary tracked delivery on every order above $150.</p>
-          </div>
-        </div>
-
-        <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-start gap-4">
-          <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
-            <ShieldCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <h4 className="font-semibold text-slate-900 text-sm">Secure Payments</h4>
-            <p className="text-xs text-slate-500 mt-1">Encrypted checkout with Cards, UPI, and instant order invoices.</p>
-          </div>
-        </div>
-
-        <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-start gap-4">
-          <div className="p-3 bg-purple-50 text-purple-600 rounded-xl">
-            <Award className="w-6 h-6" />
-          </div>
-          <div>
-            <h4 className="font-semibold text-slate-900 text-sm">2-Year Warranty</h4>
-            <p className="text-xs text-slate-500 mt-1">100% authentic products backed by official brand warranty.</p>
-          </div>
-        </div>
-
-        <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-start gap-4">
-          <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
-            <RotateCcw className="w-6 h-6" />
-          </div>
-          <div>
-            <h4 className="font-semibold text-slate-900 text-sm">30-Day Easy Returns</h4>
-            <p className="text-xs text-slate-500 mt-1">Hassle-free returns and instant refunds on eligible orders.</p>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Products Section */}
-      <section className="space-y-6">
+      {/* 2. Immediate Product Grid Above the Fold */}
+      <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">Featured Releases</h2>
-            <p className="text-sm text-slate-500 mt-1">Top-rated peripherals and workspace essentials handpicked for you.</p>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+              {activeCategory === 'all'
+                ? 'Trending Products'
+                : activeCategory === 'deals'
+                ? 'Top Discounted Deals'
+                : categories.find((c) => c.slug === activeCategory)?.name || 'Products'}
+            </h1>
+            {!loading && (
+              <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                {filteredProducts.length} items
+              </span>
+            )}
           </div>
           <Link
-            to="/products?is_featured=true"
+            to={
+              activeCategory === 'all' || activeCategory === 'deals'
+                ? '/products'
+                : `/products?category=${activeCategory}`
+            }
             className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 group"
           >
             <span>View All</span>
@@ -137,56 +165,83 @@ export default function Home() {
         </div>
 
         <ProductGrid
-          products={featuredProducts}
+          products={filteredProducts}
           loading={loading}
-          emptyTitle="No featured products right now"
+          emptyTitle="No products found in this category"
+          emptyMessage="Try selecting All Products or explore the full catalog."
         />
       </section>
 
-      {/* Shop by Category Section */}
-      {categories.length > 0 && (
-        <section className="space-y-6">
+      {/* 3. Slim Deal Banner Strip (Compact — Never Dominates Screen) */}
+      <section className="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-white/15 rounded-xl">
+            <Sparkles className="w-5 h-5 text-amber-300" />
+          </div>
+          <div>
+            <p className="font-bold text-sm sm:text-base">Extra 10% OFF on Your First Order</p>
+            <p className="text-xs text-blue-100">
+              Apply code <span className="font-mono font-bold bg-white/20 px-1.5 py-0.5 rounded">WELCOME10</span> or{' '}
+              <span className="font-mono font-bold bg-white/20 px-1.5 py-0.5 rounded">SAVE20</span> at checkout.
+            </p>
+          </div>
+        </div>
+        <Link
+          to="/products"
+          className="px-4 py-2 rounded-xl bg-white text-blue-700 hover:bg-blue-50 text-xs font-bold whitespace-nowrap transition-colors shadow-sm"
+        >
+          Shop Deals &rarr;
+        </Link>
+      </section>
+
+      {/* 4. Deals of the Day Row (when viewing All Products) */}
+      {activeCategory === 'all' && dealProducts.length > 0 && (
+        <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Shop by Category</h2>
-              <p className="text-sm text-slate-500 mt-1">Browse collections curated for your desk setup.</p>
-            </div>
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">Deals of the Day</h2>
             <Link
-              to="/products"
-              className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 group"
+              to="/products?sort=price_asc"
+              className="text-sm font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"
             >
-              <span>All Categories</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              <span>Best Prices</span>
+              <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {categories.map((cat) => (
-              <Link
-                key={cat.slug}
-                to={`/products?category=${cat.slug}`}
-                className="group p-6 rounded-2xl bg-white border border-slate-200 hover:border-blue-500 hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                    <Cpu className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
-                    {cat.name}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                    {cat.description || 'Explore top hardware and accessories.'}
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-blue-600">
-                  <span>{cat.product_count ?? 0} products</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </Link>
-            ))}
-          </div>
+          <ProductGrid products={dealProducts} loading={false} />
         </section>
       )}
+
+      {/* 5. Compact Bottom Trust Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+        <div className="p-4 bg-white rounded-xl border border-slate-200/80 flex items-center gap-3">
+          <Truck className="w-5 h-5 text-blue-600 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-slate-900 text-xs">Free Shipping</p>
+            <p className="text-[11px] text-slate-500">Orders above $150</p>
+          </div>
+        </div>
+        <div className="p-4 bg-white rounded-xl border border-slate-200/80 flex items-center gap-3">
+          <ShieldCheck className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-slate-900 text-xs">Secure Payments</p>
+            <p className="text-[11px] text-slate-500">Card, UPI &amp; Razorpay</p>
+          </div>
+        </div>
+        <div className="p-4 bg-white rounded-xl border border-slate-200/80 flex items-center gap-3">
+          <Award className="w-5 h-5 text-purple-600 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-slate-900 text-xs">2-Year Warranty</p>
+            <p className="text-[11px] text-slate-500">100% genuine brands</p>
+          </div>
+        </div>
+        <div className="p-4 bg-white rounded-xl border border-slate-200/80 flex items-center gap-3">
+          <RotateCcw className="w-5 h-5 text-amber-600 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-slate-900 text-xs">30-Day Returns</p>
+            <p className="text-[11px] text-slate-500">Easy instant refunds</p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
