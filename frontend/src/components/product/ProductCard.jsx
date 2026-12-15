@@ -7,7 +7,7 @@ import { getOptimizedImageUrl } from '../../utils/image';
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [justAdded, setJustAdded] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
   const basePrice = parseFloat(product.base_price || 0);
   const discountPrice = product.discount_price ? parseFloat(product.discount_price) : null;
@@ -62,24 +62,19 @@ export default function ProductCard({ product }) {
         ) : null}
       </div>
 
-      {/* Product Image Link with Skeleton Shimmer */}
+      {/* Product Image Link */}
       <Link to={`/products/${product.slug}`} className="relative block aspect-square bg-slate-100 overflow-hidden">
-        {imageUrl ? (
-          <>
-            {!imgLoaded && <div className="absolute inset-0 bg-slate-200 animate-pulse" />}
-            <img
-              src={imageUrl}
-              alt={product.name}
-              width="480"
-              height="480"
-              loading="lazy"
-              decoding="async"
-              onLoad={() => setImgLoaded(true)}
-              className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${
-                imgLoaded ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
-          </>
+        {imageUrl && !imgFailed ? (
+          <img
+            src={imageUrl}
+            alt={product.name}
+            width="480"
+            height="480"
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400 p-6 text-center">
             <ShoppingCart className="w-12 h-12 stroke-[1.5] text-slate-300 mb-2" />

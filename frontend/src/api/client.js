@@ -52,6 +52,20 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // Auto-retry idempotent GET requests once on cold-start network blip or 502/503/504
+    const isTransient =
+      !error.response || [502, 503, 504].includes(error.response.status);
+    if (
+      originalRequest &&
+      originalRequest.method?.toLowerCase() === 'get' &&
+      isTransient &&
+      !originalRequest._coldStartRetry
+    ) {
+      originalRequest._coldStartRetry = true;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return apiClient(originalRequest);
+    }
+
     // Network error (backend down / connection refused)
     if (!error.response) {
       const networkError = new Error('Unable to reach the store server. Please try again in a moment.');
