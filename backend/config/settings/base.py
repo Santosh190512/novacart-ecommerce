@@ -118,16 +118,27 @@ if not PGBOUNCER_ENABLED:
 # ==============================================================================
 # CACHE & REDIS-BACKED SESSIONS (Graceful Fallback on Redis Outage)
 # ==============================================================================
+_raw_redis_url = env("REDIS_URL", default="redis://localhost:6379/0").strip().strip('"').strip("'")
+# Upstash requires TLS (`rediss://`); auto-upgrade if pasted as `redis://...upstash.io`
+if _raw_redis_url.startswith("redis://") and "upstash.io" in _raw_redis_url:
+    _raw_redis_url = "rediss://" + _raw_redis_url[len("redis://"):]
+
+_redis_cache_options = {
+    "CLIENT_CLASS": "django_redis.client.DefaultClient",
+    "SOCKET_CONNECT_TIMEOUT": 5,
+    "SOCKET_TIMEOUT": 5,
+    "IGNORE_EXCEPTIONS": True,  # Graceful fallback to PostgreSQL if Redis is down
+}
+if _raw_redis_url.startswith("rediss://"):
+    _redis_cache_options["CONNECTION_POOL_KWARGS"] = {"ssl_cert_reqs": None}
+
+REDIS_URL = _raw_redis_url
+
 CACHES = {
     "default": {
         "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": env("REDIS_URL", default="redis://localhost:6379/0"),
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-            "SOCKET_CONNECT_TIMEOUT": 5,
-            "SOCKET_TIMEOUT": 5,
-            "IGNORE_EXCEPTIONS": True,  # Graceful fallback to PostgreSQL if Redis is down
-        },
+        "LOCATION": REDIS_URL,
+        "OPTIONS": _redis_cache_options,
         "KEY_PREFIX": "novacart",
     }
 }

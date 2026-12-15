@@ -34,9 +34,16 @@ def health_check_view(request):
     try:
         cache.set("health:ping", "pong", timeout=5)
         if cache.get("health:ping") != "pong":
-            redis_status = "degraded"
+            # Diagnose why django-redis silently fell back (IGNORE_EXCEPTIONS=True)
+            try:
+                raw_client = cache.client.get_client()
+                raw_client.ping()
+            except Exception as ping_exc:
+                redis_status = f"degraded: {ping_exc.__class__.__name__}"
+            else:
+                redis_status = "degraded"
     except Exception as exc:
-        redis_status = f"degraded: {exc}"
+        redis_status = f"degraded: {exc.__class__.__name__}"
 
     status_code = 200 if db_status == "connected" else 503
     return JsonResponse(
