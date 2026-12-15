@@ -225,7 +225,7 @@ export default function Checkout() {
       const verifiedOrder = await completeOrderPayment(
         pendingSession.order.publicId,
         payload,
-        simulateFailure ? null : `verify-${pendingSession.idempotencyKey}`
+        simulateFailure ? null : `verify-${pendingSession.idempotencyKey}-${Date.now()}`
       );
       setPendingSession(null);
       navigate('/orders', { state: { placedOrderId: verifiedOrder.orderNumber } });

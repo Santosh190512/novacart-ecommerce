@@ -148,6 +148,30 @@ class PaymentAndLLDTests(TestCase):
             PaymentTransaction.objects.filter(order=order, status=PaymentTransactionStatus.SUCCEEDED).count(), 1
         )
 
+    def test_failed_card_attempt_allows_clean_retry_with_same_idempotency_key(self):
+        order = self._create_order(payment_method="mock_card")
+        self.client.force_authenticate(user=self.user)
+
+        # Attempt 1: CVV 000 fails cleanly with 400 (must NOT burn idempotency key)
+        fail_res = self.client.post(
+            f"/api/v1/orders/{order.public_id}/pay/",
+            {"payment_method": "mock_card", "cvv": "000"},
+            HTTP_IDEMPOTENCY_KEY="retry-card-key-1",
+            format="json",
+        )
+        self.assertEqual(fail_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Attempt 2: Retry with CVV 999 and SAME Idempotency-Key succeeds with 200 OK (never 500!)
+        ok_res = self.client.post(
+            f"/api/v1/orders/{order.public_id}/pay/",
+            {"payment_method": "mock_card", "cvv": "999"},
+            HTTP_IDEMPOTENCY_KEY="retry-card-key-1",
+            format="json",
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_200_OK)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PAID)
+
     def test_razorpay_hmac_signature_verification_and_refund_on_cancel(self):
         order = self._create_order(payment_method="razorpay")
         adapter = RazorpayGatewayAdapter()

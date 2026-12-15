@@ -269,6 +269,7 @@ def initiate_payment_intent(
     Creates a gateway payment intent/session and persists an auditable `PaymentTransaction`
     (`status=INITIATED`). Supports `idempotency_key` so retries return the same intent.
     """
+    idempotency_key = (idempotency_key or "").strip() or None
     if idempotency_key:
         existing_txn = PaymentTransaction.objects.filter(idempotency_key=idempotency_key).first()
         if existing_txn:
@@ -319,6 +320,7 @@ def confirm_order_payment(
     records a `PaymentTransaction`, updates `Order` atomically under PostgreSQL row lock,
     prevents double charging, and dispatches `order.paid` observers (email + invoice).
     """
+    idempotency_key = (idempotency_key or "").strip() or None
     current = Order.objects.get(id=order.id)
     if current.status == OrderStatus.CANCELLED:
         raise ValidationError("Cannot verify payment for a cancelled order.")
@@ -355,11 +357,12 @@ def confirm_order_payment(
             locked_order.version = F("version") + 1
             locked_order.save(update_fields=["payment_status", "version", "updated_at"])
 
+            # Do NOT burn client's idempotency_key on a FAILED attempt so user can fix CVV/VPA and retry
             PaymentTransaction.objects.create(
                 order=locked_order,
                 gateway=result.provider or gateway_name,
                 gateway_order_id=payment_payload.get("razorpay_order_id", ""),
-                idempotency_key=idempotency_key,
+                idempotency_key=None,
                 amount=locked_order.grand_total,
                 status=PaymentTransactionStatus.FAILED,
                 failure_reason=result.error_message or "Payment verification failed.",
@@ -390,13 +393,18 @@ def confirm_order_payment(
             update_fields=["payment_method", "payment_status", "status", "transaction_id", "version", "updated_at"]
         )
 
-        # Record verified PaymentTransaction (or upgrade matching INITIATED intent)
+        # Record verified PaymentTransaction (guard against reused idempotency_key from prior failed attempt)
+        safe_idem_key = (
+            None
+            if (idempotency_key and PaymentTransaction.objects.filter(idempotency_key=idempotency_key).exists())
+            else idempotency_key
+        )
         PaymentTransaction.objects.create(
             order=locked_order,
             gateway=result.provider or gateway_name,
             gateway_order_id=payment_payload.get("razorpay_order_id", ""),
             transaction_id=result.transaction_id,
-            idempotency_key=idempotency_key,
+            idempotency_key=safe_idem_key,
             amount=locked_order.grand_total,
             status=PaymentTransactionStatus.SUCCEEDED,
             raw_response=result.raw_response or {},

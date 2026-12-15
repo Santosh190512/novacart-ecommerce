@@ -64,7 +64,9 @@ class OrderListCreateView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
     def post(self, request):
-        idempotency_key = request.headers.get("Idempotency-Key") or request.data.get("idempotency_key")
+        idempotency_key = (
+            request.headers.get("Idempotency-Key") or request.data.get("idempotency_key") or ""
+        ).strip() or None
         serializer = OrderCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -119,7 +121,7 @@ class OrderPaymentIntentView(APIView):
         order = get_order_or_404(public_id, request.user)
         serializer = PaymentIntentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        idempotency_key = request.headers.get("Idempotency-Key")
+        idempotency_key = (request.headers.get("Idempotency-Key") or "").strip() or None
 
         try:
             payment_txn, client_payload = initiate_payment_intent(
@@ -156,7 +158,7 @@ class OrderPaymentVerifyView(APIView):
         order = get_order_or_404(public_id, request.user)
         serializer = OrderPaymentVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        idempotency_key = request.headers.get("Idempotency-Key")
+        idempotency_key = (request.headers.get("Idempotency-Key") or "").strip() or None
 
         try:
             verified_order = confirm_order_payment(
