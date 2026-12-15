@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingBag, User, LogOut, Menu, X, ShieldCheck, Activity, Search } from 'lucide-react';
+import { ShoppingBag, User, LogOut, Menu, X, Search, Truck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import healthApi from '../../api/health';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -13,29 +12,6 @@ export default function Navbar() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
-  const [healthStatus, setHealthStatus] = useState({ ok: false, database: 'checking' });
-
-  useEffect(() => {
-    let isMounted = true;
-    const fetchHealth = async () => {
-      try {
-        const data = await healthApi.checkHealth();
-        if (isMounted) {
-          setHealthStatus({ ok: data.status === 'ok', database: data.database || 'connected' });
-        }
-      } catch {
-        if (isMounted) {
-          setHealthStatus({ ok: false, database: 'disconnected' });
-        }
-      }
-    };
-    fetchHealth();
-    const interval = setInterval(fetchHealth, 30000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, []);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -50,25 +26,14 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
-      {/* Top Architecture Status Banner */}
-      <div className="bg-slate-900 text-slate-300 text-xs py-1.5 px-4">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-            <span className="font-mono text-slate-300">NovaCart Modular Monolith</span>
-            <span className="hidden sm:inline text-slate-500">|</span>
-            <span className="hidden sm:inline text-slate-400">React 19 + Tailwind CSS + DRF</span>
-          </div>
-          <div className="flex items-center gap-2 font-mono">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                healthStatus.ok ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'
-              }`}
-            />
-            <span className="text-slate-300">
-              API: {healthStatus.ok ? 'Online' : 'Degraded'} (DB: {healthStatus.database})
-            </span>
-          </div>
+      {/* Store Announcement Bar */}
+      <div className="bg-slate-900 text-slate-200 text-xs py-1.5 px-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center">
+          <Truck className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+          <span>
+            Free Express Shipping on orders over <strong>$150</strong> &middot; Use code{' '}
+            <strong className="text-blue-300 font-mono">WELCOME10</strong> for 10% OFF
+          </span>
         </div>
       </div>
 
@@ -84,7 +49,9 @@ export default function Navbar() {
               <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 bg-clip-text text-transparent">
                 Nova<span className="text-blue-600">Cart</span>
               </span>
-              <span className="text-[10px] text-slate-500 -mt-1 tracking-wider uppercase font-semibold">Storefront</span>
+              <span className="text-[10px] text-slate-500 -mt-1 tracking-wider uppercase font-semibold">
+                Tech Store
+              </span>
             </div>
           </Link>
 
@@ -95,7 +62,7 @@ export default function Navbar() {
                 type="text"
                 value={navSearch}
                 onChange={(e) => setNavSearch(e.target.value)}
-                placeholder="Search products, gear, hardware..."
+                placeholder="Search keyboards, mice, monitors, audio..."
                 className="w-full pl-9 pr-4 py-2 text-sm bg-slate-100 hover:bg-slate-50 focus:bg-white rounded-full border border-transparent focus:border-blue-500 focus:outline-none transition-all"
               />
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -110,7 +77,7 @@ export default function Navbar() {
                 location.pathname === '/products' ? 'text-blue-600 font-semibold' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Browse Catalog
+              Shop All
             </Link>
 
             {isAuthenticated ? (
@@ -165,7 +132,7 @@ export default function Navbar() {
             >
               <ShoppingBag className="w-5 h-5" />
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 bg-blue-600 text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-sm animate-pulse">
+                <span className="absolute -top-1 -right-1 bg-blue-600 text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-sm">
                   {totalItems}
                 </span>
               )}
@@ -220,7 +187,7 @@ export default function Navbar() {
               onClick={closeMenu}
               className="px-3 py-2 rounded-lg text-base font-medium text-slate-700 hover:bg-slate-100"
             >
-              Browse Products
+              Shop All
             </Link>
             {isAuthenticated ? (
               <>

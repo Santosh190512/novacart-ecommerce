@@ -54,7 +54,7 @@ apiClient.interceptors.response.use(
 
     // Network error (backend down / connection refused)
     if (!error.response) {
-      const networkError = new Error('Network error: Unable to reach the backend server. Please verify Django is running.');
+      const networkError = new Error('Unable to reach the store server. Please try again in a moment.');
       networkError.isNetworkError = true;
       return Promise.reject(networkError);
     }

@@ -77,7 +77,7 @@ export default function Registration() {
       console.error('Registration error:', err);
       let errMsg = 'Failed to register account.';
       if (err.isNetworkError) {
-        errMsg = 'Unable to connect to the backend server. Please verify Django is running.';
+        errMsg = 'Unable to connect right now. Please try again in a moment.';
       } else if (err.response?.data) {
         const data = err.response.data;
         if (data.email) {

@@ -71,8 +71,8 @@ export default function ProductListing() {
       console.error('Failed to fetch products:', err);
       setError(
         err.isNetworkError
-          ? 'Unable to connect to the Django API. Please verify the backend server is running on port 8000.'
-          : err.response?.data?.detail || 'Failed to load products from server.'
+          ? 'Unable to load products right now. Please try again in a moment.'
+          : err.response?.data?.detail || 'Failed to load products.'
       );
     } finally {
       setLoading(false);
@@ -145,7 +145,7 @@ export default function ProductListing() {
               : 'Product Catalog'}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Browse high-quality peripherals, hardware, and engineering gear.
+            Browse keyboards, mice, 4K monitors, and studio audio essentials.
           </p>
         </div>
 

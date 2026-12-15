@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Trash2, ArrowRight, ShoppingBag, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { getOptimizedImageUrl } from '../utils/image';
 
 export default function ShoppingCart() {
   const {
@@ -69,7 +70,13 @@ export default function ShoppingCart() {
                 className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-slate-100 overflow-hidden flex-shrink-0"
               >
                 {item.image ? (
-                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                  <img
+                    src={getOptimizedImageUrl(item.image, { width: 200, quality: 70 })}
+                    alt={item.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-300">
                     <ShoppingBag className="w-8 h-8" />

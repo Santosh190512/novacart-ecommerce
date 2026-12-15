@@ -15,6 +15,7 @@ import catalogApi from '../api/catalog';
 import { useCart } from '../context/CartContext';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import ErrorMessage from '../components/common/ErrorMessage';
+import { getOptimizedImageUrl } from '../utils/image';
 
 export default function ProductDetails() {
   const { slug } = useParams();
@@ -50,8 +51,8 @@ export default function ProductDetails() {
             err.response?.status === 404
               ? 'Product not found. It may have been removed or is temporarily unavailable.'
               : err.isNetworkError
-              ? 'Unable to communicate with the Django backend server.'
-              : 'Failed to fetch product details.'
+              ? 'Unable to connect to the store right now. Please try again in a moment.'
+              : 'Failed to load product details.'
           );
         }
       } finally {
@@ -112,13 +113,13 @@ export default function ProductDetails() {
           Products
         </Link>
         <span>/</span>
-        {product.category && (
+        {(product.category_slug || product.category?.slug) && (
           <>
             <Link
-              to={`/products?category=${product.category.slug}`}
+              to={`/products?category=${product.category_slug || product.category?.slug}`}
               className="hover:text-slate-900 transition-colors"
             >
-              {product.category.name}
+              {product.category_name || product.category?.name}
             </Link>
             <span>/</span>
           </>
@@ -133,8 +134,9 @@ export default function ProductDetails() {
           <div className="relative aspect-square bg-slate-100 rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
             {selectedImage ? (
               <img
-                src={selectedImage}
+                src={getOptimizedImageUrl(selectedImage, { width: 800, quality: 80 })}
                 alt={product.name}
+                decoding="async"
                 className="w-full h-full object-cover transition-all duration-300"
               />
             ) : (
@@ -163,9 +165,9 @@ export default function ProductDetails() {
           {/* Thumbnail list */}
           {product.images && product.images.length > 1 && (
             <div className="flex items-center gap-3 overflow-x-auto pb-2">
-              {product.images.map((img) => (
+              {product.images.map((img, idx) => (
                 <button
-                  key={img.id}
+                  key={img.public_id || img.id || idx}
                   onClick={() => setSelectedImage(img.image_url)}
                   className={`w-20 h-20 rounded-xl overflow-hidden border-2 transition-all flex-shrink-0 bg-slate-100 ${
                     selectedImage === img.image_url
@@ -174,8 +176,10 @@ export default function ProductDetails() {
                   }`}
                 >
                   <img
-                    src={img.image_url}
+                    src={getOptimizedImageUrl(img.image_url, { width: 160, quality: 70 })}
                     alt={img.alt_text || product.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </button>
@@ -188,7 +192,7 @@ export default function ProductDetails() {
         <div className="space-y-6">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-2">
-              <span>{product.category?.name || 'Hardware'}</span>
+              <span>{product.category_name || product.category?.name || 'Hardware'}</span>
               <span className="text-slate-300">•</span>
               <span className="font-mono text-slate-500">SKU: {product.sku}</span>
             </div>

@@ -50,7 +50,7 @@ export default function Login() {
       console.error('Login error:', err);
       const msg =
         err.isNetworkError
-          ? 'Cannot connect to backend API. Please make sure Django is running.'
+          ? 'Unable to connect right now. Please try again in a moment.'
           : err.response?.data?.non_field_errors?.[0] ||
             err.response?.data?.detail ||
             'Invalid email or password. Please check your credentials.';

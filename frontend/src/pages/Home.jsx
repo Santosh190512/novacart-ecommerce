@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ShieldCheck, Zap, RotateCcw, Sparkles, Layers, Cpu } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Truck, RotateCcw, Sparkles, Award, Cpu } from 'lucide-react';
 import catalogApi from '../api/catalog';
 import ProductGrid from '../components/product/ProductGrid';
-import LoadingSpinner from '../components/common/LoadingSpinner';
 
 export default function Home() {
   const [featuredProducts, setFeaturedProducts] = useState([]);
@@ -24,7 +23,7 @@ export default function Home() {
           setCategories(Array.isArray(catData) ? catData : catData.results || []);
         }
       } catch (err) {
-        console.error('Failed to load home data from Django API:', err);
+        console.error('Failed to load storefront catalog:', err);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -45,15 +44,19 @@ export default function Home() {
         <div className="relative max-w-3xl space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold tracking-wide uppercase">
             <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-            <span>Production-Grade Architecture</span>
+            <span>New Season Collection</span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
-            High-Performance Gear for <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-teal-300 bg-clip-text text-transparent">Engineers & Creators</span>.
+            High-Performance Gear for{' '}
+            <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-teal-300 bg-clip-text text-transparent">
+              Modern Workspaces
+            </span>
+            .
           </h1>
 
           <p className="text-slate-300 text-base sm:text-lg leading-relaxed max-w-2xl">
-            Experience lightning-fast browsing backed by Django REST Framework, PostgreSQL 16, and React 19. Designed with atomic database guarantees and optimized query pipelines.
+            Discover precision mechanical keyboards, ergonomic wireless mice, 4K studio monitors, and noise-cancelling audio crafted for everyday comfort and peak productivity.
           </p>
 
           <div className="flex flex-wrap items-center gap-4 pt-4">
@@ -74,15 +77,15 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Feature Badges */}
+      {/* Store Highlights */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-start gap-4">
           <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-            <Zap className="w-6 h-6" />
+            <Truck className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="font-semibold text-slate-900 text-sm">Lightning Fast</h4>
-            <p className="text-xs text-slate-500 mt-1">Sub-50ms API responses powered by indexed B-Trees and N+1 query joins.</p>
+            <h4 className="font-semibold text-slate-900 text-sm">Free Express Shipping</h4>
+            <p className="text-xs text-slate-500 mt-1">Complimentary tracked delivery on every order above $150.</p>
           </div>
         </div>
 
@@ -91,18 +94,18 @@ export default function Home() {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="font-semibold text-slate-900 text-sm">Secure Authentication</h4>
-            <p className="text-xs text-slate-500 mt-1">Dual-token JWT rotation and Role-Based Access Control (RBAC).</p>
+            <h4 className="font-semibold text-slate-900 text-sm">Secure Payments</h4>
+            <p className="text-xs text-slate-500 mt-1">Encrypted checkout with Cards, UPI, and instant order invoices.</p>
           </div>
         </div>
 
         <div className="p-6 bg-white rounded-2xl border border-slate-200/80 shadow-sm flex items-start gap-4">
           <div className="p-3 bg-purple-50 text-purple-600 rounded-xl">
-            <Layers className="w-6 h-6" />
+            <Award className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="font-semibold text-slate-900 text-sm">ACID Consistency</h4>
-            <p className="text-xs text-slate-500 mt-1">PostgreSQL check constraints & row-level locking for inventory integrity.</p>
+            <h4 className="font-semibold text-slate-900 text-sm">2-Year Warranty</h4>
+            <p className="text-xs text-slate-500 mt-1">100% authentic products backed by official brand warranty.</p>
           </div>
         </div>
 
@@ -111,8 +114,8 @@ export default function Home() {
             <RotateCcw className="w-6 h-6" />
           </div>
           <div>
-            <h4 className="font-semibold text-slate-900 text-sm">Hassle-Free Returns</h4>
-            <p className="text-xs text-slate-500 mt-1">30-day money back guarantee with real-time order status tracking.</p>
+            <h4 className="font-semibold text-slate-900 text-sm">30-Day Easy Returns</h4>
+            <p className="text-xs text-slate-500 mt-1">Hassle-free returns and instant refunds on eligible orders.</p>
           </div>
         </div>
       </section>
@@ -122,7 +125,7 @@ export default function Home() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">Featured Releases</h2>
-            <p className="text-sm text-slate-500 mt-1">Top-tier hardware and enthusiast peripherals curated for performance.</p>
+            <p className="text-sm text-slate-500 mt-1">Top-rated peripherals and workspace essentials handpicked for you.</p>
           </div>
           <Link
             to="/products?is_featured=true"
@@ -133,11 +136,11 @@ export default function Home() {
           </Link>
         </div>
 
-        {loading ? (
-          <LoadingSpinner message="Fetching featured products from Django API..." />
-        ) : (
-          <ProductGrid products={featuredProducts} emptyTitle="No featured products right now" />
-        )}
+        <ProductGrid
+          products={featuredProducts}
+          loading={loading}
+          emptyTitle="No featured products right now"
+        />
       </section>
 
       {/* Shop by Category Section */}
@@ -145,8 +148,8 @@ export default function Home() {
         <section className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Browse by Category</h2>
-              <p className="text-sm text-slate-500 mt-1">Select a category to filter matching products instantly.</p>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Shop by Category</h2>
+              <p className="text-sm text-slate-500 mt-1">Browse collections curated for your desk setup.</p>
             </div>
             <Link
               to="/products"

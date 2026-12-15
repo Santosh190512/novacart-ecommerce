@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingCart, Check, Star, Sparkles } from 'lucide-react';
+import { ShoppingCart, Check, Sparkles } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
+import { getOptimizedImageUrl } from '../../utils/image';
 
 export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [justAdded, setJustAdded] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   const basePrice = parseFloat(product.base_price || 0);
   const discountPrice = product.discount_price ? parseFloat(product.discount_price) : null;
@@ -13,7 +15,12 @@ export default function ProductCard({ product }) {
   const hasDiscount = discountPrice !== null && discountPrice < basePrice;
   const discountPercent = hasDiscount ? Math.round(((basePrice - discountPrice) / basePrice) * 100) : 0;
 
-  const imageUrl = product.primary_image_url || (product.images && product.images[0]?.image_url) || null;
+  const rawImageUrl =
+    product.primary_image ||
+    product.primary_image_url ||
+    (product.images && product.images[0]?.image_url) ||
+    null;
+  const imageUrl = getOptimizedImageUrl(rawImageUrl, { width: 480, quality: 75 });
 
   const handleAddToCart = (e) => {
     e.preventDefault();
@@ -55,26 +62,34 @@ export default function ProductCard({ product }) {
         ) : null}
       </div>
 
-      {/* Product Image Link */}
+      {/* Product Image Link with Skeleton Shimmer */}
       <Link to={`/products/${product.slug}`} className="relative block aspect-square bg-slate-100 overflow-hidden">
         {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={product.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
-          />
+          <>
+            {!imgLoaded && <div className="absolute inset-0 bg-slate-200 animate-pulse" />}
+            <img
+              src={imageUrl}
+              alt={product.name}
+              width="480"
+              height="480"
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setImgLoaded(true)}
+              className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${
+                imgLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+            />
+          </>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400 p-6 text-center">
             <ShoppingCart className="w-12 h-12 stroke-[1.5] text-slate-300 mb-2" />
-            <span className="text-xs font-medium text-slate-400">NovaCart Studio</span>
+            <span className="text-xs font-medium text-slate-400">NovaCart</span>
           </div>
         )}
       </Link>
 
       {/* Card Body */}
       <div className="flex flex-col flex-1 p-5">
-        {/* Category & SKU */}
         <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
           <span className="font-medium text-blue-600 uppercase tracking-wider text-[11px]">
             {product.category_name || product.category?.name || 'General'}
@@ -82,7 +97,6 @@ export default function ProductCard({ product }) {
           <span className="font-mono text-slate-400 text-[10px]">{product.sku}</span>
         </div>
 
-        {/* Title */}
         <Link
           to={`/products/${product.slug}`}
           className="text-base font-semibold text-slate-900 group-hover:text-blue-600 transition-colors line-clamp-2 leading-snug mb-3"
@@ -91,7 +105,6 @@ export default function ProductCard({ product }) {
           {product.name}
         </Link>
 
-        {/* Pricing & Add to Cart button */}
         <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
           <div className="flex flex-col">
             <div className="flex items-baseline gap-1.5">
