@@ -1,13 +1,9 @@
-"""
-Custom reusable DRF permissions for Role-Based Access Control (RBAC).
-"""
+"""Role-Based Access Control (RBAC) helpers for DRF views."""
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 
 def is_admin_user(user) -> bool:
-    """
-    Returns True if the user is authenticated and has administrator privileges.
-    """
+    """Return True if the user is logged in as an admin/staff member."""
     return bool(
         user
         and user.is_authenticated
@@ -16,27 +12,16 @@ def is_admin_user(user) -> bool:
 
 
 class IsAdminRoleOrReadOnly(BasePermission):
-    """
-    Allows public read-only access (GET, HEAD, OPTIONS) to everyone.
-    Restricts write operations (POST, PUT, PATCH, DELETE) strictly to
-    authenticated administrators.
-    """
-
+    """Allow anyone to read; only admins can create, update, or delete."""
     message = "Only authorized administrators can create, modify, or delete catalog items."
 
     def has_permission(self, request, view) -> bool:
-        if request.method in SAFE_METHODS:
-            return True
-        return is_admin_user(request.user)
+        return True if request.method in SAFE_METHODS else is_admin_user(request.user)
 
 
 class IsAdminRoleOnly(BasePermission):
-    """
-    Restricts access strictly to authenticated administrators and staff members.
-    """
-
+    """Allow access only to admin users."""
     message = "Only authorized administrators can perform this operation."
 
     def has_permission(self, request, view) -> bool:
         return is_admin_user(request.user)
-

@@ -1,13 +1,12 @@
-"""
-Security Headers Middleware (Phase 26 — Web Security).
+"""Adds standard HTTP security headers (CSP, X-Frame-Options, nosniff) to every response."""
 
-Attaches defense-in-depth HTTP security headers to every response:
-- X-Content-Type-Options: nosniff (prevents MIME-sniffing XSS)
-- X-Frame-Options: DENY (prevents Clickjacking)
-- Referrer-Policy: strict-origin-when-cross-origin
-- Permissions-Policy: disables unused browser sensors
-- Content-Security-Policy: strict default-src 'self' for APIs (relaxed only for Swagger UI docs)
-"""
+DOCS_CSP = (
+    "default-src 'self' https://unpkg.com; "
+    "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+    "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+    "img-src 'self' data: https:;"
+)
+DEFAULT_CSP = "default-src 'self'; frame-ancestors 'none';"
 
 
 class SecurityHeadersMiddleware:
@@ -20,13 +19,5 @@ class SecurityHeadersMiddleware:
         response.setdefault("X-Frame-Options", "DENY")
         response.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
-
-        if request.path.startswith("/api/v1/docs"):
-            response.setdefault(
-                "Content-Security-Policy",
-                "default-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; "
-                "script-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https:;",
-            )
-        else:
-            response.setdefault("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none';")
+        response.setdefault("Content-Security-Policy", DOCS_CSP if request.path.startswith("/api/v1/docs") else DEFAULT_CSP)
         return response

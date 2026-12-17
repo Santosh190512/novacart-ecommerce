@@ -1,14 +1,9 @@
-"""
-OpenAPI 3.0.3 Schema & Interactive Swagger UI Views (Phase 18 — API Design & Documentation).
-
-Zero extra dependencies: exposes machine-readable OpenAPI JSON at `/api/v1/schema/`
-and an interactive Swagger UI explorer at `/api/v1/docs/`.
-"""
+"""OpenAPI 3.0.3 JSON schema (/api/v1/schema/) and Swagger UI (/api/v1/docs/)."""
 from django.http import HttpResponse, JsonResponse
 
 
 def build_openapi_schema(base_url: str = "/api/v1") -> dict:
-    """Returns the complete OpenAPI 3.0.3 specification for the NovaCart REST API."""
+    """Return the OpenAPI 3.0.3 schema for NovaCart endpoints."""
     return {
         "openapi": "3.0.3",
         "info": {

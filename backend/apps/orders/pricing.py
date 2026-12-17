@@ -1,19 +1,14 @@
-"""
-Checkout Pricing & Discount Engine (LLD — Strategy Pattern, Composition & Dependency Injection).
-
-Separates financial calculations (discounts, shipping, sales tax) from Order persistence
-so new promotional campaigns or tax rules can be added without modifying checkout services
-(Single Responsibility & Open/Closed Principles).
-"""
+"""Server-side order pricing & coupon discounts (Strategy + Factory pattern)."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Optional
+
+TWO_PLACES = Decimal("0.01")
 
 
 @dataclass(frozen=True)
 class PriceBreakdown:
-    """Immutable server-authoritative order totals calculated at checkout."""
+    """Final order amounts calculated on the server."""
     subtotal: Decimal
     discount_amount: Decimal
     shipping_fee: Decimal
@@ -23,96 +18,84 @@ class PriceBreakdown:
 
 
 class BaseDiscountStrategy(ABC):
-    """Strategy interface for order discount calculation."""
+    """Common interface for coupon discount rules."""
 
     @abstractmethod
     def calculate_discount(self, subtotal: Decimal) -> Decimal:
-        """Returns a non-negative discount amount <= subtotal."""
+        """Return a non-negative discount <= subtotal."""
 
 
 class NoDiscountStrategy(BaseDiscountStrategy):
-    """Default strategy when no coupon is applied."""
-
     def calculate_discount(self, subtotal: Decimal) -> Decimal:
         return Decimal("0.00")
 
 
 class PercentageDiscountStrategy(BaseDiscountStrategy):
-    """Percentage discount capped at `max_discount` (e.g., 10% off up to $50)."""
+    """Percent discount with a max cap (e.g. 10% off up to $50)."""
 
     def __init__(self, percentage: Decimal, max_discount: Decimal):
         self.percentage = percentage
         self.max_discount = max_discount
 
     def calculate_discount(self, subtotal: Decimal) -> Decimal:
-        raw = (subtotal * self.percentage / Decimal("100")).quantize(Decimal("0.01"))
+        raw = (subtotal * self.percentage / Decimal("100")).quantize(TWO_PLACES)
         return min(raw, self.max_discount, subtotal)
 
 
 class FlatDiscountStrategy(BaseDiscountStrategy):
-    """Flat dollar discount when subtotal meets `min_subtotal` threshold."""
+    """Flat dollar discount when subtotal meets min_subtotal."""
 
     def __init__(self, amount: Decimal, min_subtotal: Decimal = Decimal("0.00")):
         self.amount = amount
         self.min_subtotal = min_subtotal
 
     def calculate_discount(self, subtotal: Decimal) -> Decimal:
-        if subtotal < self.min_subtotal:
-            return Decimal("0.00")
-        return min(self.amount, subtotal)
+        return Decimal("0.00") if subtotal < self.min_subtotal else min(self.amount, subtotal)
 
 
 class DiscountStrategyFactory:
-    """Factory resolving a coupon code into its corresponding `BaseDiscountStrategy`."""
+    """Maps a coupon code string to its discount strategy."""
 
     COUPON_STRATEGIES = {
-        "WELCOME10": lambda: PercentageDiscountStrategy(percentage=Decimal("10"), max_discount=Decimal("50.00")),
-        "SAVE20": lambda: FlatDiscountStrategy(amount=Decimal("20.00"), min_subtotal=Decimal("100.00")),
+        "WELCOME10": lambda: PercentageDiscountStrategy(Decimal("10"), Decimal("50.00")),
+        "SAVE20": lambda: FlatDiscountStrategy(Decimal("20.00"), min_subtotal=Decimal("100.00")),
     }
 
     @classmethod
-    def from_coupon(cls, coupon_code: Optional[str]) -> tuple[BaseDiscountStrategy, str]:
-        normalized = (coupon_code or "").strip().upper()
-        if not normalized:
+    def from_coupon(cls, coupon_code: str | None) -> tuple[BaseDiscountStrategy, str]:
+        code = (coupon_code or "").strip().upper()
+        if not code:
             return NoDiscountStrategy(), ""
-        builder = cls.COUPON_STRATEGIES.get(normalized)
+        builder = cls.COUPON_STRATEGIES.get(code)
         if not builder:
-            raise ValueError(f"Invalid or expired coupon code: '{normalized}'.")
-        return builder(), normalized
+            raise ValueError(f"Invalid or expired coupon code: '{code}'.")
+        return builder(), code
 
 
 class OrderPricingCalculator:
-    """
-    Composable pricing engine injecting a `BaseDiscountStrategy`.
-    Rules:
-    - Free shipping when discounted subtotal >= $150.00, else $15.00 flat shipping.
-    - 8% sales tax applied on discounted subtotal.
-    """
+    """Calculates discount, shipping ($0 over $150 else $15), and 8% tax."""
 
     FREE_SHIPPING_THRESHOLD = Decimal("150.00")
     STANDARD_SHIPPING_FEE = Decimal("15.00")
     TAX_RATE = Decimal("0.08")
 
-    def __init__(self, discount_strategy: Optional[BaseDiscountStrategy] = None, coupon_code: str = ""):
+    def __init__(self, discount_strategy: BaseDiscountStrategy | None = None, coupon_code: str = ""):
         self.discount_strategy = discount_strategy or NoDiscountStrategy()
         self.coupon_code = coupon_code
 
     def calculate(self, subtotal: Decimal) -> PriceBreakdown:
-        discount = self.discount_strategy.calculate_discount(subtotal).quantize(Decimal("0.01"))
-        taxable_subtotal = max(Decimal("0.00"), subtotal - discount).quantize(Decimal("0.01"))
-        shipping_fee = (
-            Decimal("0.00")
-            if taxable_subtotal >= self.FREE_SHIPPING_THRESHOLD or taxable_subtotal == Decimal("0.00")
-            else self.STANDARD_SHIPPING_FEE
-        )
-        tax_amount = (taxable_subtotal * self.TAX_RATE).quantize(Decimal("0.01"))
-        grand_total = (taxable_subtotal + shipping_fee + tax_amount).quantize(Decimal("0.01"))
+        discount = self.discount_strategy.calculate_discount(subtotal).quantize(TWO_PLACES)
+        taxable = max(Decimal("0.00"), subtotal - discount).quantize(TWO_PLACES)
+        free_shipping = taxable >= self.FREE_SHIPPING_THRESHOLD or taxable == Decimal("0.00")
+        shipping = Decimal("0.00") if free_shipping else self.STANDARD_SHIPPING_FEE
+        tax = (taxable * self.TAX_RATE).quantize(TWO_PLACES)
+        total = (taxable + shipping + tax).quantize(TWO_PLACES)
 
         return PriceBreakdown(
-            subtotal=subtotal.quantize(Decimal("0.01")),
+            subtotal=subtotal.quantize(TWO_PLACES),
             discount_amount=discount,
-            shipping_fee=shipping_fee,
-            tax_amount=tax_amount,
-            grand_total=grand_total,
+            shipping_fee=shipping,
+            tax_amount=tax,
+            grand_total=total,
             coupon_code=self.coupon_code,
         )

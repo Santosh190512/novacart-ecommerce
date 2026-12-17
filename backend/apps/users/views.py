@@ -1,6 +1,4 @@
-"""
-API Views for Authentication, Profile Management, and Address Book.
-"""
+"""Auth (JWT register/login), user profile, and address book API views."""
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,25 +16,15 @@ from .serializers import (
 
 
 def get_tokens_for_user(user: User) -> dict:
-    """
-    Generates a cryptographically signed JWT Access and Refresh token pair.
-    """
+    """Create JWT access + refresh tokens with email and role claims."""
     refresh = RefreshToken.for_user(user)
-    # Include custom user claim in access token payload
     refresh["email"] = user.email
     refresh["role"] = user.role
-    return {
-        "refresh": str(refresh),
-        "access": str(refresh.access_token),
-    }
+    return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
 class RegisterView(APIView):
-    """
-    POST /api/v1/auth/register/
-    Registers a new customer account, creates user profile, and returns JWT tokens.
-    Rate limited via AuthRateThrottle (10/min).
-    """
+    """Create a customer account and return JWT tokens."""
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
 
@@ -44,24 +32,14 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        tokens = get_tokens_for_user(user)
-        user_data = UserSerializer(user).data
         return Response(
-            {
-                "message": "User registered successfully.",
-                "user": user_data,
-                "tokens": tokens,
-            },
+            {"message": "User registered successfully.", "user": UserSerializer(user).data, "tokens": get_tokens_for_user(user)},
             status=status.HTTP_201_CREATED,
         )
 
 
 class LoginView(APIView):
-    """
-    POST /api/v1/auth/login/
-    Authenticates user credentials and issues a JWT token pair.
-    Rate limited via AuthRateThrottle (10/min).
-    """
+    """Verify email/password and return JWT tokens."""
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
 
@@ -69,51 +47,27 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
-        tokens = get_tokens_for_user(user)
-        user_data = UserSerializer(user).data
         return Response(
-            {
-                "message": "Login successful.",
-                "user": user_data,
-                "tokens": tokens,
-            },
-            status=status.HTTP_200_OK,
+            {"message": "Login successful.", "user": UserSerializer(user).data, "tokens": get_tokens_for_user(user)}
         )
 
 
 class UserProfileView(APIView):
-    """
-    GET /api/v1/auth/me/
-    PATCH /api/v1/auth/me/
-    Retrieves or updates the authenticated user's profile.
-    """
+    """Get or update the logged-in user's profile."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        serializer = UserSerializer(request.user)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(UserSerializer(request.user).data)
 
     def patch(self, request):
-        profile = request.user.profile
-        serializer = UserProfileUpdateSerializer(profile, data=request.data, partial=True)
+        serializer = UserProfileUpdateSerializer(request.user.profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        full_user = UserSerializer(request.user)
-        return Response(
-            {
-                "message": "Profile updated successfully.",
-                "user": full_user.data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        return Response({"message": "Profile updated successfully.", "user": UserSerializer(request.user).data})
 
 
 class AddressListCreateView(generics.ListCreateAPIView):
-    """
-    GET /api/v1/users/addresses/
-    POST /api/v1/users/addresses/
-    List or create shipping/billing addresses for the authenticated user.
-    """
+    """List or add saved addresses for the logged-in user."""
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = AddressSerializer
 
@@ -125,13 +79,7 @@ class AddressListCreateView(generics.ListCreateAPIView):
 
 
 class AddressDetailView(generics.RetrieveUpdateDestroyAPIView):
-    """
-    GET /api/v1/users/addresses/<uuid:public_id>/
-    PUT /api/v1/users/addresses/<uuid:public_id>/
-    PATCH /api/v1/users/addresses/<uuid:public_id>/
-    DELETE /api/v1/users/addresses/<uuid:public_id>/
-    Retrieve, update, or remove a specific address belonging to the user.
-    """
+    """Retrieve, update, or delete one of the user's addresses."""
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = AddressSerializer
     lookup_field = "public_id"
